@@ -2,40 +2,61 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import cookieParser from "cookie-parser";
 
 import { env } from "./config/env.js";
 import apiRoutes from "./routes/index.js";
 
 import { notFound } from "./middleware/notFound.js";
+
 import {
     errorHandler
 } from "./middleware/errorHandler.js";
 
+import {
+    protectRequestOrigin
+} from "./middleware/origin.middleware.js";
+
 const app = express();
 
-// Disable framework identification header
 app.disable("x-powered-by");
 
-// Add security-related HTTP headers
 app.use(helmet());
 
-// Allow the configured frontend origin
 app.use(cors({
-    origin: env.clientOrigin
+    origin: env.clientOrigin,
+
+    credentials:
+        env.auth.transport === "cookie",
+
+    methods: [
+        "GET",
+        "POST",
+        "PATCH",
+        "PUT",
+        "DELETE",
+        "OPTIONS"
+    ],
+
+    allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+        "X-RBAC-Request"
+    ]
 }));
 
-// Parse JSON request bodies
 app.use(express.json({
-    limit: "100kb"
+    limit: "16kb"
 }));
 
-// Register application API routes
+app.use(cookieParser());
+
+app.use("/api", protectRequestOrigin);
+
 app.use("/api", apiRoutes);
 
-// Handle unknown routes
 app.use(notFound);
 
-// Centralized error handling
 app.use(errorHandler);
 
 export default app;
